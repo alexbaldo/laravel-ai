@@ -55,7 +55,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
      * Generate an image.
      *
      * `providerOptions.moderation` reaches the Responses API `image_generation` tool as is; the
-     * Images API branches force `moderation: 'low'` for `gpt-image*` models and drop it otherwise.
+     * Images API branches honor it for `gpt-image*` models (default `low`) and drop it otherwise.
      *
      * @param  array<Image>  $attachments
      * @param  '3:2'|'2:3'|'1:1'|null  $size
@@ -83,11 +83,11 @@ class OpenAiGateway implements Gateway, StepTextGateway
                     $provider, $model, $prompt, $attachments, $size, $quality, $providerOptions['moderation'] ?? null, $timeout,
                 ),
                 filled($attachments) => $this->buildImageResponse(
-                    $this->sendImageEditRequest($provider, $model, $prompt, $attachments, $size, $quality, $timeout, Arr::except($providerOptions, 'moderation')),
+                    $this->sendImageEditRequest($provider, $model, $prompt, $attachments, $size, $quality, $timeout, $providerOptions),
                     $provider, $model,
                 ),
                 default => $this->buildImageResponse(
-                    $this->sendImageGenerationRequest($provider, $model, $prompt, $size, $quality, $timeout, Arr::except($providerOptions, 'moderation')),
+                    $this->sendImageGenerationRequest($provider, $model, $prompt, $size, $quality, $timeout, $providerOptions),
                     $provider, $model,
                 ),
             },
@@ -102,14 +102,14 @@ class OpenAiGateway implements Gateway, StepTextGateway
     {
         $data = $response->json();
 
-        return new ImageResponse(
+        return (new ImageResponse(
             collect($data['data'] ?? [])->map(fn (array $image): GeneratedImage => new GeneratedImage(
                 $image['b64_json'] ?? '',
                 'image/png',
             )),
             $this->extractImageUsage($data),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 
     /**
@@ -165,12 +165,12 @@ class OpenAiGateway implements Gateway, StepTextGateway
         array $providerOptions = [],
     ) {
         return $this->client($provider, $timeout ?? 120)->post('images/generations', [
-            ...$providerOptions,
+            ...Arr::except($providerOptions, 'moderation'),
             'model' => $model,
             'prompt' => $prompt,
             ...$provider->defaultImageOptions($size, $quality),
             ...(str_starts_with($model, 'gpt-image')
-                ? ['moderation' => 'low']
+                ? ['moderation' => $providerOptions['moderation'] ?? 'low']
                 : []),
         ]);
     }
@@ -205,12 +205,12 @@ class OpenAiGateway implements Gateway, StepTextGateway
             $request = $request->attach($field, $content, 'image.png');
         }
 
-        return $request->post('images/edits', array_merge($providerOptions, array_filter([
+        return $request->post('images/edits', array_merge(Arr::except($providerOptions, 'moderation'), array_filter([
             'model' => $model,
             'prompt' => $prompt,
             ...$provider->defaultImageOptions($size, $quality),
             ...($isGptImage
-                ? ['moderation' => 'low']
+                ? ['moderation' => $providerOptions['moderation'] ?? 'low']
                 : []),
         ])));
     }
@@ -232,7 +232,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
         $voice = match ($voice) {
             'default-male' => 'ash',
             'default-female' => 'alloy',
-            default => $voice,
+            default => str_starts_with($voice, 'voice_') ? ['id' => $voice] : $voice,
         };
 
         $response = $this->withErrorHandling(
@@ -259,7 +259,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
      *
      * @param  array<string, mixed>  $providerOptions
      *
-     * @throws LogicException if diarization is requested together with the `prompt` provider option.
+     * @throws LogicException if the model does not support the requested diarization options.
      */
     public function generateTranscription(
         TranscriptionProvider $provider,
@@ -270,6 +270,12 @@ class OpenAiGateway implements Gateway, StepTextGateway
         int $timeout = 30,
         array $providerOptions = [],
     ): TranscriptionResponse {
+        $usesLanguages = str_starts_with($model, 'gpt-transcribe');
+
+        if ($usesLanguages && $diarize) {
+            throw new LogicException('OpenAI model ['.$model.'] does not support diarization.');
+        }
+
         if ($diarize && filled($providerOptions['prompt'] ?? null)) {
             throw new LogicException('OpenAI does not support the `prompt` option for diarized transcriptions.');
         }
@@ -278,13 +284,23 @@ class OpenAiGateway implements Gateway, StepTextGateway
             $model = str_replace('-diarize', '', $model);
         }
 
+        if ($usesLanguages) {
+            $languages = Arr::wrap($language ?? $providerOptions['languages'] ?? $providerOptions['language'] ?? []);
+
+            unset($providerOptions['language'], $providerOptions['languages']);
+
+            foreach ($languages as $value) {
+                $providerOptions[] = ['name' => 'languages[]', 'contents' => $value];
+            }
+        }
+
         $response = $this->withErrorHandling(
             $provider->name(),
             fn () => $this->client($provider, $timeout)
                 ->attach('file', $audio->content(), $this->audioFilename($audio), array_filter(['Content-Type' => $audio->mimeType()]))
                 ->post('audio/transcriptions', array_merge($providerOptions, array_filter([
                     'model' => $model,
-                    'language' => $language,
+                    'language' => $usesLanguages ? null : $language,
                     'response_format' => $diarize ? 'diarized_json' : 'json',
                     // OpenAI rejects a diarization model outright without this, so a
                     // caller that only asked to diarize gets a 400 rather than a
@@ -295,7 +311,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
 
         $data = $response->json();
 
-        return new TranscriptionResponse(
+        return (new TranscriptionResponse(
             $data['text'] ?? '',
             collect($data['segments'] ?? [])->map(fn (array $segment): TranscriptionSegment => new TranscriptionSegment(
                 $segment['text'] ?? '',
@@ -310,7 +326,7 @@ class OpenAiGateway implements Gateway, StepTextGateway
                 modalities: $this->extractModalities($data['usage'] ?? []),
             ),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 
     /**
@@ -335,10 +351,10 @@ class OpenAiGateway implements Gateway, StepTextGateway
 
         $data = $response->json();
 
-        return new EmbeddingsResponse(
-            collect($data['data'] ?? [])->pluck('embedding')->all(),
+        return (new EmbeddingsResponse(
+            collect($data['data'] ?? [])->sortBy('index')->pluck('embedding')->all(),
             new Usage($data['usage']['prompt_tokens'] ?? 0),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 }

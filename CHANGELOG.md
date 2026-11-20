@@ -1,6 +1,72 @@
 # Release Notes
 
-## [Unreleased](https://github.com/laravel/ai/compare/v1.3.0...1.x)
+## [Unreleased](https://github.com/laravel/ai/compare/v1.4.1...1.x)
+
+## [v1.4.1](https://github.com/laravel/ai/compare/v1.4.0...v1.4.1) - 2026-11-13
+
+### What's Changed
+
+* Hint at a missing or invalid API key when a provider returns a 401 by [@pushpak1300](https://github.com/pushpak1300) in https://github.com/laravel/ai/pull/1215
+* Surface Anthropic web search results as citations by [@sulimanbenhalim](https://github.com/sulimanbenhalim) in https://github.com/laravel/ai/pull/1214
+* Add support for Gemini Decisions API by [@crojasaragonez](https://github.com/crojasaragonez) in https://github.com/laravel/ai/pull/1231
+* Update OpenAI transcription and image models by [@pushpak1300](https://github.com/pushpak1300) in https://github.com/laravel/ai/pull/1217
+* Forward attachment provider options to Anthropic text generation requests by [@sulimanbenhalim](https://github.com/sulimanbenhalim) in https://github.com/laravel/ai/pull/1220
+* Honor the Strict attribute on Anthropic tools by [@sulimanbenhalim](https://github.com/sulimanbenhalim) in https://github.com/laravel/ai/pull/1219
+* Decode structured output from a code fence with unpaired backticks by [@andreilungeanu](https://github.com/andreilungeanu) in https://github.com/laravel/ai/pull/1216
+* [1.x] Keep the text of every step in a prompted response by [@medilies](https://github.com/medilies) in https://github.com/laravel/ai/pull/1222
+* [1.x] Keep every tool call of a streamed Ollama reply by [@EzzalddeenAli](https://github.com/EzzalddeenAli) in https://github.com/laravel/ai/pull/1218
+* [1.x] Run catch callbacks when a broadcast agent job fails by [@medilies](https://github.com/medilies) in https://github.com/laravel/ai/pull/1223
+* [1.x] Allow overriding OpenAI image moderation through provider options by [@efrain-salas](https://github.com/efrain-salas) in https://github.com/laravel/ai/pull/1226
+* [1.x] Report a sub-agent that throws as a failed tool call by [@medilies](https://github.com/medilies) in https://github.com/laravel/ai/pull/1228
+* Continue stored Gemini interactions with previous_interaction_id by [@muhammetsafak](https://github.com/muhammetsafak) in https://github.com/laravel/ai/pull/1189
+* [1.x] Let apps generate a conversation's title the way the package does by [@medilies](https://github.com/medilies) in https://github.com/laravel/ai/pull/1229
+* Reuse the Anthropic code execution container across tool loop steps by [@sulimanbenhalim](https://github.com/sulimanbenhalim) in https://github.com/laravel/ai/pull/1213
+
+### New Contributors
+
+* [@crojasaragonez](https://github.com/crojasaragonez) made their first contribution in https://github.com/laravel/ai/pull/1231
+* [@andreilungeanu](https://github.com/andreilungeanu) made their first contribution in https://github.com/laravel/ai/pull/1216
+* [@EzzalddeenAli](https://github.com/EzzalddeenAli) made their first contribution in https://github.com/laravel/ai/pull/1218
+* [@efrain-salas](https://github.com/efrain-salas) made their first contribution in https://github.com/laravel/ai/pull/1226
+* [@muhammetsafak](https://github.com/muhammetsafak) made their first contribution in https://github.com/laravel/ai/pull/1189
+
+**Full Changelog**: https://github.com/laravel/ai/compare/v1.4.0...v1.4.1
+
+## [v1.4.0](https://github.com/laravel/ai/compare/v1.3.0...v1.4.0) - 2026-11-09
+
+### What's Changed
+
+* Bump vite from 8.1.3 to 8.3.5 in /workbench by [@dependabot](https://github.com/dependabot)[bot] in https://github.com/laravel/ai/pull/1166
+* Preserve input order for batch embeddings from OpenAI by [@paulinevos](https://github.com/paulinevos) in https://github.com/laravel/ai/pull/1172
+* Skip credit pattern matching when the error message is not a string by [@lazerg](https://github.com/lazerg) in https://github.com/laravel/ai/pull/1157
+* [1.x] Report the stored message ids in RUN_FINISHED metadata by [@MohannadElemary](https://github.com/MohannadElemary) in https://github.com/laravel/ai/pull/1165
+* Update Mistral models to latest versions by [@GeorgeBetts](https://github.com/GeorgeBetts) in https://github.com/laravel/ai/pull/1173
+* Add handling for OpenAI insufficient credits and quota errors by [@grzegorczykp](https://github.com/grzegorczykp) in https://github.com/laravel/ai/pull/1174
+* Expose the raw HTTP response on classification responses by [@pushpak1300](https://github.com/pushpak1300) in https://github.com/laravel/ai/pull/1178
+* Expose the raw HTTP response on embeddings responses by [@pushpak1300](https://github.com/pushpak1300) in https://github.com/laravel/ai/pull/1181
+* Expose the raw HTTP response on transcription responses by [@pushpak1300](https://github.com/pushpak1300) in https://github.com/laravel/ai/pull/1180
+* Expose the raw HTTP response on image responses by [@pushpak1300](https://github.com/pushpak1300) in https://github.com/laravel/ai/pull/1179
+* Expose the raw HTTP response on reranking responses by [@pushpak1300](https://github.com/pushpak1300) in https://github.com/laravel/ai/pull/1182
+* Rebuild a resumed turn's content from its merged steps by [@TPSJASPER](https://github.com/TPSJASPER) in https://github.com/laravel/ai/pull/1162
+* [1.x] Let agent fakes resume tool approvals by [@pascalbaljet](https://github.com/pascalbaljet) in https://github.com/laravel/ai/pull/1190
+* Run Anthropic tool calls when the message ends with end_turn by [@lazerg](https://github.com/lazerg) in https://github.com/laravel/ai/pull/1188
+* Pin hosts with a trailing dot as written in the URL by [@dwivedianuj9118](https://github.com/dwivedianuj9118) in https://github.com/laravel/ai/pull/1193
+* [1.x] Let agents recover from tool failures by [@pascalbaljet](https://github.com/pascalbaljet) in https://github.com/laravel/ai/pull/1191
+* Join streamed text across Anthropic pause_turn continuations by [@lazerg](https://github.com/lazerg) in https://github.com/laravel/ai/pull/1186
+* Report conversation title generation as an agent run by [@pushpak1300](https://github.com/pushpak1300) in https://github.com/laravel/ai/pull/1203
+* Accept array criteria on boolean questions sent to OpenAI decisions by [@Taldres](https://github.com/Taldres) in https://github.com/laravel/ai/pull/1202
+* Broadcast provider stream errors under a fixed name by [@crishoj](https://github.com/crishoj) in https://github.com/laravel/ai/pull/1208
+* Send OpenAI custom voices as an object by [@lazerg](https://github.com/lazerg) in https://github.com/laravel/ai/pull/1212
+* Run OpenAI-compatible tool calls sent without an index or finished with stop by [@pushpak1300](https://github.com/pushpak1300) in https://github.com/laravel/ai/pull/1192
+
+### New Contributors
+
+* [@MohannadElemary](https://github.com/MohannadElemary) made their first contribution in https://github.com/laravel/ai/pull/1165
+* [@grzegorczykp](https://github.com/grzegorczykp) made their first contribution in https://github.com/laravel/ai/pull/1174
+* [@TPSJASPER](https://github.com/TPSJASPER) made their first contribution in https://github.com/laravel/ai/pull/1162
+* [@dwivedianuj9118](https://github.com/dwivedianuj9118) made their first contribution in https://github.com/laravel/ai/pull/1193
+
+**Full Changelog**: https://github.com/laravel/ai/compare/v1.3.0...v1.4.0
 
 ## [v1.3.0](https://github.com/laravel/ai/compare/v1.2.3...v1.3.0) - 2026-10-19
 

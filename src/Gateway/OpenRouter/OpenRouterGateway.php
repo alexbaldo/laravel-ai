@@ -133,14 +133,14 @@ class OpenRouterGateway implements Gateway, RerankingGateway, StepTextGateway
 
         $data = $response->json();
 
-        return new ImageResponse(
+        return (new ImageResponse(
             collect($data['data'] ?? [])->map(fn (array $image): GeneratedImage => new GeneratedImage(
                 $image['b64_json'] ?? '',
                 $image['media_type'] ?? 'image/png',
             )),
             new ImageUsage($data['usage']['prompt_tokens'] ?? 0, $data['usage']['completion_tokens'] ?? 0),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 
     /**
@@ -245,7 +245,7 @@ class OpenRouterGateway implements Gateway, RerankingGateway, StepTextGateway
     ): TranscriptionResponse {
         if ($diarize) {
             throw new LogicException(
-                'OpenRouter does not support diarized transcription. Use the OpenAI, ElevenLabs, Mistral, or Gemini provider for diarization.'
+                'OpenRouter does not support diarized transcription. Use the ElevenLabs, Mistral, or Gemini provider for diarization.'
             );
         }
 
@@ -271,7 +271,7 @@ class OpenRouterGateway implements Gateway, RerankingGateway, StepTextGateway
 
         $data = $response->json();
 
-        return new TranscriptionResponse(
+        return (new TranscriptionResponse(
             $data['text'] ?? '',
             collect(),
             new TranscriptionUsage(
@@ -280,7 +280,7 @@ class OpenRouterGateway implements Gateway, RerankingGateway, StepTextGateway
                 audioSeconds: Arr::get($data, 'usage.seconds'),
             ),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 
     /**
@@ -329,11 +329,11 @@ class OpenRouterGateway implements Gateway, RerankingGateway, StepTextGateway
 
         $this->validateTextResponse($data);
 
-        return new EmbeddingsResponse(
+        return (new EmbeddingsResponse(
             (new Collection($data['data'] ?? []))->pluck('embedding')->all(),
             new Usage($data['usage']['prompt_tokens'] ?? 0),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 
     /**
@@ -368,13 +368,13 @@ class OpenRouterGateway implements Gateway, RerankingGateway, StepTextGateway
             score: $result['relevance_score'],
         ))->all();
 
-        return new RerankingResponse(
+        return (new RerankingResponse(
             $results,
             new RerankingUsage(
                 inputTokens: $data['usage']['total_tokens'] ?? 0,
                 searchUnits: $data['usage']['search_units'] ?? null,
             ),
             new Meta($provider->name(), $model),
-        );
+        ))->withRawResponse($response);
     }
 }

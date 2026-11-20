@@ -15,6 +15,7 @@ use Laravel\Ai\Events\AgentStreamed;
 use Laravel\Ai\Events\InvokingTool;
 use Laravel\Ai\Events\PromptingAgent;
 use Laravel\Ai\Events\StreamingAgent;
+use Laravel\Ai\Events\ToolFailed;
 use Laravel\Ai\Events\ToolInvoked;
 use Laravel\Ai\Files;
 use Laravel\Ai\Files\LocalImage;
@@ -25,10 +26,13 @@ use Laravel\Ai\Responses\AgentResponse;
 use Laravel\Ai\Responses\StreamedAgentResponse;
 use Laravel\Ai\Skills\Skill;
 use Laravel\Ai\Streaming\Events\TextDelta;
+use Laravel\Ai\Streaming\Events\ToolCall as ToolCallEvent;
+use Laravel\Ai\Streaming\Events\ToolResult as ToolResultEvent;
 use Laravel\Ai\ToolChoice;
 use Laravel\Ai\Tools\LoadSkill;
 use Tests\Fixtures\Agents\AssistantAgent;
 use Tests\Fixtures\Agents\ConversationalAgent;
+use Tests\Fixtures\Agents\MultiStepToolAgent;
 use Tests\Fixtures\Agents\StructuredAgent;
 use Tests\Fixtures\Agents\ToolUsingAgent;
 use Tests\Fixtures\Tools\FixedNumberGenerator;
@@ -398,31 +402,22 @@ test('agents can analyze local image attachments with a detected mime type', fun
     'jpeg' => ['blue.jpg', 'blue'],
 ]);
 
-test('agent tool exception handling is not magical', function (string $provider, string $apiKey, string $model): void {
+test('a throwing tool returns its failure to the model', function (string $provider, string $apiKey, string $model): void {
     requiresApiKey($apiKey);
 
     Event::fake();
 
-    $agent = new ToolUsingAgent(toolThrowsException: true);
+    $response = (new ToolUsingAgent(toolThrowsException: true))->prompt(
+        'Can I have a random number between 1 and 1000?',
+        provider: $provider,
+        model: $model,
+    );
 
-    $caught = false;
+    expect($response->toolResults)->not->toBeEmpty()
+        ->and($response->toolResults[0]->error())->toBe('The tool call failed: Forced to throw exception.')
+        ->and($response->text)->not->toBeEmpty();
 
-    try {
-        $response = $agent->prompt(
-            'Can I have a random number between 1 and 1000?',
-            provider: $provider,
-            model: $model,
-        );
-
-        $text = $response->text;
-    } catch (Exception $exception) {
-        $caught = true;
-
-        expect($exception)->toBeInstanceOf(Exception::class)
-            ->and($exception->getMessage())->toEqual('Forced to throw exception.');
-    }
-
-    expect($caught)->toBeTrue();
+    Event::assertDispatched(ToolFailed::class);
 })->with('agent-providers');
 
 test('openai replays echoed output blocks on a store=false tool-call continuation', function () {
@@ -441,6 +436,47 @@ test('openai replays echoed output blocks on a store=false tool-call continuatio
 
     expect($response['number'])->toBe(72019)
         ->and($response->toolCalls)->toHaveCount(1);
+});
+
+test('openai-compatible streams parallel tool calls sent without an index and finished with stop', function () {
+    requiresApiKey('GEMINI_API_KEY');
+
+    config(['ai.providers.openai-compatible' => [
+        ...config('ai.providers.openai-compatible'),
+        'url' => 'https://generativelanguage.googleapis.com/v1beta/openai',
+        'key' => env('GEMINI_API_KEY'),
+    ]]);
+
+    $response = (new MultiStepToolAgent)->stream(
+        'Generate two numbers by calling the tool twice in parallel, then reply with both numbers.',
+        provider: 'openai-compatible',
+        model: 'gemini-3-flash-preview',
+    );
+
+    $events = collect($response);
+
+    expect($events->whereInstanceOf(ToolCallEvent::class))->toHaveCount(2)
+        ->and($events->whereInstanceOf(ToolResultEvent::class))->toHaveCount(2)
+        ->and($response->text)->toContain('72019');
+});
+
+test('openai-compatible prompts with a tool call finished with stop', function () {
+    requiresApiKey('GEMINI_API_KEY');
+
+    config(['ai.providers.openai-compatible' => [
+        ...config('ai.providers.openai-compatible'),
+        'url' => 'https://generativelanguage.googleapis.com/v1beta/openai',
+        'key' => env('GEMINI_API_KEY'),
+    ]]);
+
+    $response = (new MultiStepToolAgent)->prompt(
+        'Generate a number by calling the tool, then reply with the number.',
+        provider: 'openai-compatible',
+        model: 'gemini-3-flash-preview',
+    );
+
+    expect($response->toolResults)->toHaveCount(1)
+        ->and($response->text)->toContain('72019');
 });
 
 test('agents surface the reasoning a prompted turn produced', function (string $provider, string $apiKey, string $model, array $options): void {
