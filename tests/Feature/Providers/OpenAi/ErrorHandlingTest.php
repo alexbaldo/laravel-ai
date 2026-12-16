@@ -80,6 +80,38 @@ test('overloaded response throws provider overloaded exception', function (): vo
     );
 })->throws(ProviderOverloadedException::class);
 
+test('server error response throws provider overloaded exception', function (): void {
+    Http::fake([
+        'api.openai.com/*' => Http::response([
+            'error' => [
+                'code' => 'server_error',
+                'message' => 'An error occurred while processing your request. You can retry your request.',
+            ],
+        ], 500),
+    ]);
+
+    (new AssistantAgent)->prompt(
+        'Hi',
+        provider: 'openai',
+    );
+})->throws(ProviderOverloadedException::class);
+
+test('server error response fails over to the next provider', function (): void {
+    config(['ai.providers.backup' => ['driver' => 'groq', 'key' => 'test-key']]);
+
+    Http::fake([
+        'api.openai.com/*' => Http::response([
+            'error' => ['code' => 'server_error', 'message' => 'You can retry your request.'],
+        ], 500),
+        'api.groq.com/*' => fakeGroqResponse('Hello from the backup.'),
+    ]);
+
+    $response = (new AssistantAgent)->prompt('Hi', provider: ['openai', 'backup']);
+
+    expect($response->text)->toBe('Hello from the backup.')
+        ->and($response->meta->provider)->toBe('backup');
+});
+
 test('error in 200 response throws ai exception', function (): void {
     Http::fake([
         'api.openai.com/*' => Http::response([

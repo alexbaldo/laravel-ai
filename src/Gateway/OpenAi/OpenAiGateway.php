@@ -52,6 +52,15 @@ class OpenAiGateway implements Gateway, StepTextGateway
     }
 
     /**
+     * {@inheritdoc}
+     */
+    protected function overloadedStatusCodes(): array
+    {
+        // OpenAI answers transient failures on its side with a 500 "server_error" that asks to retry.
+        return [500, 502, 503, 504, 520, 522, 524];
+    }
+
+    /**
      * Generate an image.
      *
      * `providerOptions.moderation` reaches the Responses API `image_generation` tool as is; the
